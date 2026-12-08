@@ -2904,18 +2904,6 @@
       });
     }
 
-    document.getElementById("btn-demo-hien").addEventListener("click", async () => {
-      if (firebaseAuth && firebaseUser) {
-        await firebaseAuth.signOut();
-      }
-      const users = loadUsers();
-      const demoUser = users.find((u) => !u.id.startsWith("fb:")) || users[0];
-      localStorage.setItem(ACTIVE_USER_KEY, demoUser.id);
-      setAuthStatus("", "");
-      closeModal("auth-modal");
-      switchView(currentView);
-    });
-
     // Goal Modal
     document.getElementById("btn-open-goal-modal").addEventListener("click", () => {
       const g = getActiveUser().progress.goals;
