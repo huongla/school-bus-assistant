@@ -1915,19 +1915,6 @@ textarea {
   align-items: center;
 }
 
-.saved-accounts-wrap {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-soft);
-}
-
-.saved-accounts-wrap h3 {
-  margin: 0 0 8px;
-  font-size: 0.84rem;
-  color: var(--muted);
-}
-
-.saved-accounts-list,
 .search-results-list {
   list-style: none;
   margin: 0;
@@ -1937,7 +1924,6 @@ textarea {
   gap: 8px;
 }
 
-.saved-account-btn,
 .search-result-btn {
   width: 100%;
   border: 1px solid #e2e8f0;

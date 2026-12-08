@@ -2314,24 +2314,6 @@
     document.getElementById(id).hidden = true;
   }
 
-  function renderSavedAccounts() {
-    const users = loadUsers();
-    const active = getActiveUser();
-    document.getElementById("saved-accounts-list").innerHTML = users
-      .map((u) => {
-        const providerLabel = u.provider === "facebook" ? "Facebook" : "Google";
-        return `
-        <li>
-          <button type="button" class="saved-account-btn" data-switch-user="${esc(u.id)}">
-            <span><strong>${esc(u.fullName)}</strong> • ${providerLabel}</span>
-            <span>${u.id === active.id ? "✓ Active" : "Switch"}</span>
-          </button>
-        </li>
-      `;
-      })
-      .join("");
-  }
-
   // ---------- Event Bindings ----------
   function bindEvents() {
     // Left nav
@@ -2676,7 +2658,6 @@
 
     // Auth modal (simple Google / Facebook connect)
     document.getElementById("btn-open-auth").addEventListener("click", () => {
-      renderSavedAccounts();
       openModal("auth-modal");
     });
 
@@ -2716,14 +2697,6 @@
     document.getElementById("btn-demo-hien").addEventListener("click", () => {
       const users = loadUsers();
       localStorage.setItem(ACTIVE_USER_KEY, users[0].id);
-      closeModal("auth-modal");
-      switchView(currentView);
-    });
-
-    document.getElementById("saved-accounts-list").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-switch-user]");
-      if (!btn) return;
-      localStorage.setItem(ACTIVE_USER_KEY, btn.dataset.switchUser);
       closeModal("auth-modal");
       switchView(currentView);
     });
