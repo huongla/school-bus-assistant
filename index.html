@@ -135,6 +135,7 @@
             </button>
 
             <button type="button" class="avatar-btn" id="btn-open-auth" aria-label="Account and sign in">
+              <img id="header-avatar-img" class="avatar-photo" alt="" hidden />
               <span class="avatar-initials" id="header-avatar-initials">H</span>
               <span class="provider-dot" id="header-provider-dot" title="Signed in">G</span>
             </button>
@@ -504,11 +505,14 @@
         <button type="button" class="modal-close" data-close-modal="auth-modal" aria-label="Close">✕</button>
       </div>
       <div class="modal-body">
-        <p class="muted-sub">Connect directly with your Google or Facebook account. Your credential is synced from that connection automatically.</p>
+        <p class="muted-sub">Sign in with your Google or Facebook account via Firebase Authentication.</p>
+
+        <div id="auth-current-card" class="auth-current-card" hidden></div>
+        <p id="auth-status-msg" class="auth-status-msg" aria-live="polite" hidden></p>
 
         <div class="modal-form">
           <div class="field-group">
-            <label for="auth-fullname">Display Name (optional)</label>
+            <label for="auth-fullname">Custom Display Name (optional)</label>
             <input type="text" id="auth-fullname" placeholder="e.g., Hiền Tran (Bus 05)" />
           </div>
 
@@ -582,6 +586,8 @@
     </div>
   </div>
 
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

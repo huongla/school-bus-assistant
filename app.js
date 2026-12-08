@@ -4,6 +4,20 @@
   const USERS_KEY = "ecourse_bus_users_v1";
   const ACTIVE_USER_KEY = "ecourse_bus_active_user_v1";
 
+  const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyCNmSzqTlAVK8DtiqS7Tr4ZXtkzcOO_cuk",
+    authDomain: "school-bus-assistant.firebaseapp.com",
+    projectId: "school-bus-assistant",
+    storageBucket: "school-bus-assistant.firebasestorage.app",
+    messagingSenderId: "933169083302",
+    appId: "1:933169083302:web:224ae0b3a8bd0e31b41567",
+    measurementId: "G-3WQ0TGZ8T8"
+  };
+
+  let firebaseAuth = null;
+  let firebaseUser = null;
+  let pendingDisplayName = "";
+
   let curriculumIndex = null;
   let levelsData = {};
   let addonsData = null;
@@ -467,7 +481,25 @@
     const firstName = user.fullName.split(" ")[0] || "Trainee";
     document.getElementById("today-date").textContent = formatTodayDate();
     document.getElementById("greeting-title").textContent = `${getGreetingPrefix()} ${firstName},`;
-    document.getElementById("header-avatar-initials").textContent = firstName[0].toUpperCase();
+    const initialsEl = document.getElementById("header-avatar-initials");
+    const photoEl = document.getElementById("header-avatar-img");
+    initialsEl.textContent = firstName[0].toUpperCase();
+    if (photoEl) {
+      if (user.photoURL) {
+        photoEl.src = user.photoURL;
+        photoEl.alt = user.fullName;
+        photoEl.hidden = false;
+        initialsEl.hidden = true;
+        photoEl.onerror = () => {
+          photoEl.hidden = true;
+          initialsEl.hidden = false;
+        };
+      } else {
+        photoEl.removeAttribute("src");
+        photoEl.hidden = true;
+        initialsEl.hidden = false;
+      }
+    }
     document.getElementById("header-provider-dot").textContent = user.provider === "facebook" ? "f" : "G";
 
     const lvlSummary = curriculumIndex.levels_summary.find((l) => l.level === activeLevel);
@@ -2314,6 +2346,192 @@
     document.getElementById(id).hidden = true;
   }
 
+  // ---------- Firebase Authentication ----------
+  function detectProviderFromFirebaseUser(fbUser) {
+    const providers = Array.isArray(fbUser && fbUser.providerData) ? fbUser.providerData : [];
+    if (providers.some((p) => p && p.providerId === "facebook.com")) return "facebook";
+    return "google";
+  }
+
+  function syncFirebaseUserToLocal(fbUser, preferredName) {
+    if (!fbUser || !fbUser.uid) return;
+    const provider = detectProviderFromFirebaseUser(fbUser);
+    const id = `fb:${fbUser.uid}`;
+    const fallbackName = fbUser.email ? fbUser.email.split("@")[0] : provider === "facebook" ? "Facebook Learner" : "Google Learner";
+    const resolvedName = (preferredName || fbUser.displayName || fallbackName).trim();
+
+    const users = loadUsers();
+    const existing = users.find((u) => u.id === id);
+    if (existing) {
+      if (preferredName || fbUser.displayName) existing.fullName = resolvedName;
+      existing.email = fbUser.email || existing.email || "";
+      existing.photoURL = fbUser.photoURL || existing.photoURL || "";
+      existing.provider = provider;
+      saveUsers(users);
+    } else {
+      users.push({
+        id,
+        fullName: resolvedName,
+        email: fbUser.email || "",
+        photoURL: fbUser.photoURL || "",
+        provider,
+        passwordHash: "",
+        progress: createDefaultProgress()
+      });
+      saveUsers(users);
+    }
+    localStorage.setItem(ACTIVE_USER_KEY, id);
+  }
+
+  function setAuthStatus(message, tone = "") {
+    const el = document.getElementById("auth-status-msg");
+    if (!el) return;
+    if (!message) {
+      el.hidden = true;
+      el.textContent = "";
+      el.className = "auth-status-msg";
+      return;
+    }
+    el.hidden = false;
+    el.textContent = message;
+    el.className = tone ? `auth-status-msg ${tone}` : "auth-status-msg";
+  }
+
+  function renderAuthCard() {
+    const card = document.getElementById("auth-current-card");
+    if (!card) return;
+
+    const gBtn = document.getElementById("btn-connect-google");
+    const fbBtn = document.getElementById("btn-connect-facebook");
+    const activeProvider = firebaseUser ? detectProviderFromFirebaseUser(firebaseUser) : "";
+    if (gBtn) gBtn.classList.toggle("active", activeProvider === "google");
+    if (fbBtn) fbBtn.classList.toggle("active", activeProvider === "facebook");
+
+    if (!firebaseUser) {
+      card.hidden = true;
+      card.innerHTML = "";
+      return;
+    }
+
+    const activeLocal = getActiveUser();
+    const providerLabel = activeProvider === "facebook" ? "Facebook" : "Google";
+    const photoHtml = firebaseUser.photoURL
+      ? `<img class="auth-user-avatar" src="${esc(firebaseUser.photoURL)}" alt="" />`
+      : "";
+    card.hidden = false;
+    card.innerHTML = `
+      <div class="auth-user-meta">
+        ${photoHtml}
+        <div class="auth-user-text">
+          <strong>${esc(activeLocal.fullName)}</strong>
+          <span>${esc(firebaseUser.email || providerLabel + " connected")} • ${providerLabel}</span>
+        </div>
+      </div>
+      <button type="button" class="btn-outline-pill" id="btn-firebase-signout">Sign out</button>
+    `;
+  }
+
+  function formatFirebaseAuthError(err) {
+    const code = err && err.code ? err.code : "";
+    if (code === "auth/unauthorized-domain") {
+      return `Domain "${window.location.hostname}" chưa có trong Firebase Authorized domains. Vào Firebase Console -> Authentication -> Settings -> Authorized domains để thêm.`;
+    }
+    if (code === "auth/operation-not-allowed") {
+      return "Provider này chưa được bật trong Firebase Console -> Authentication -> Sign-in method.";
+    }
+    if (code === "auth/popup-closed-by-user") {
+      return "Bạn đã đóng cửa sổ đăng nhập trước khi hoàn tất.";
+    }
+    if (code === "auth/cancelled-popup-request") {
+      return "Yêu cầu đăng nhập trước đó đã bị hủy, vui lòng thử lại.";
+    }
+    if (code === "auth/account-exists-with-different-credential") {
+      return "Email này đã từng đăng nhập bằng nhà cung cấp khác (Google/Facebook).";
+    }
+    return (err && err.message) || "Không thể kết nối Firebase Authentication.";
+  }
+
+  async function signInWithFirebaseProvider(providerName) {
+    if (!firebaseAuth || typeof window.firebase === "undefined") {
+      setAuthStatus("Firebase SDK chưa tải được. Kiểm tra kết nối mạng và tải lại trang.", "error");
+      return;
+    }
+
+    const nameInput = document.getElementById("auth-fullname");
+    pendingDisplayName = nameInput ? nameInput.value.trim() : "";
+    const provider =
+      providerName === "facebook"
+        ? new window.firebase.auth.FacebookAuthProvider()
+        : new window.firebase.auth.GoogleAuthProvider();
+    if (providerName === "google") {
+      provider.setCustomParameters({ prompt: "select_account" });
+    }
+
+    const socialBtns = document.querySelectorAll("[data-social-connect]");
+    socialBtns.forEach((b) => {
+      b.disabled = true;
+    });
+    setAuthStatus(`Đang kết nối với ${providerName === "facebook" ? "Facebook" : "Google"}...`);
+
+    try {
+      const cred = await firebaseAuth.signInWithPopup(provider);
+      if (cred && cred.user) {
+        syncFirebaseUserToLocal(cred.user, pendingDisplayName);
+        pendingDisplayName = "";
+        if (nameInput) nameInput.value = "";
+        setAuthStatus("", "");
+        renderAuthCard();
+        closeModal("auth-modal");
+        if (curriculumIndex) switchView(currentView);
+      }
+    } catch (err) {
+      const code = err && err.code ? err.code : "";
+      if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+        try {
+          await firebaseAuth.signInWithRedirect(provider);
+          return;
+        } catch (redirErr) {
+          setAuthStatus(formatFirebaseAuthError(redirErr), "error");
+        }
+      } else {
+        setAuthStatus(formatFirebaseAuthError(err), "error");
+      }
+    } finally {
+      socialBtns.forEach((b) => {
+        b.disabled = false;
+      });
+    }
+  }
+
+  function initFirebaseAuth() {
+    if (typeof window.firebase === "undefined" || !window.firebase.auth) {
+      return;
+    }
+    if (!window.firebase.apps.length) {
+      window.firebase.initializeApp(FIREBASE_CONFIG);
+    }
+    firebaseAuth = window.firebase.auth();
+
+    firebaseAuth.getRedirectResult().catch((err) => {
+      if (err && err.code) {
+        setAuthStatus(formatFirebaseAuthError(err), "error");
+      }
+    });
+
+    firebaseAuth.onAuthStateChanged((fbUser) => {
+      firebaseUser = fbUser || null;
+      if (fbUser) {
+        syncFirebaseUserToLocal(fbUser, pendingDisplayName);
+        pendingDisplayName = "";
+        setAuthStatus("", "");
+      }
+      renderAuthCard();
+      if (curriculumIndex) {
+        switchView(currentView);
+      }
+    });
+  }
+
   // ---------- Event Bindings ----------
   function bindEvents() {
     // Left nav
@@ -2656,47 +2874,44 @@
       document.getElementById("translate-status").textContent = "";
     });
 
-    // Auth modal (simple Google / Facebook connect)
+    // Auth modal (Firebase Google / Facebook Auth)
     document.getElementById("btn-open-auth").addEventListener("click", () => {
+      setAuthStatus("", "");
+      renderAuthCard();
       openModal("auth-modal");
     });
 
     document.querySelectorAll("[data-social-connect]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const provider = btn.dataset.socialConnect;
-        authProvider = provider;
-        const typedName = document.getElementById("auth-fullname").value.trim();
-        const fullName = typedName || (provider === "google" ? "Google Learner" : "Facebook Learner");
-        const users = loadUsers();
-        const existing = users.find(
-          (u) => u.provider === provider && u.fullName.trim().toLowerCase() === fullName.toLowerCase()
-        );
-
-        if (existing) {
-          localStorage.setItem(ACTIVE_USER_KEY, existing.id);
-        } else {
-          const newUser = {
-            id: `user-${Date.now()}`,
-            fullName,
-            email: "",
-            provider,
-            passwordHash: hashPass(`oauth:${provider}:${fullName.toLowerCase()}`),
-            progress: createDefaultProgress()
-          };
-          users.push(newUser);
-          saveUsers(users);
-          localStorage.setItem(ACTIVE_USER_KEY, newUser.id);
-        }
-
-        document.getElementById("auth-fullname").value = "";
-        closeModal("auth-modal");
-        switchView(currentView);
+        authProvider = btn.dataset.socialConnect;
+        signInWithFirebaseProvider(authProvider);
       });
     });
 
-    document.getElementById("btn-demo-hien").addEventListener("click", () => {
+    const authCurrentCard = document.getElementById("auth-current-card");
+    if (authCurrentCard) {
+      authCurrentCard.addEventListener("click", async (e) => {
+        if (!e.target.closest("#btn-firebase-signout")) return;
+        if (firebaseAuth) {
+          await firebaseAuth.signOut();
+        }
+        const users = loadUsers();
+        const demoUser = users.find((u) => !u.id.startsWith("fb:")) || users[0];
+        if (demoUser) localStorage.setItem(ACTIVE_USER_KEY, demoUser.id);
+        setAuthStatus("Đã đăng xuất tài khoản.", "ok");
+        renderAuthCard();
+        switchView(currentView);
+      });
+    }
+
+    document.getElementById("btn-demo-hien").addEventListener("click", async () => {
+      if (firebaseAuth && firebaseUser) {
+        await firebaseAuth.signOut();
+      }
       const users = loadUsers();
-      localStorage.setItem(ACTIVE_USER_KEY, users[0].id);
+      const demoUser = users.find((u) => !u.id.startsWith("fb:")) || users[0];
+      localStorage.setItem(ACTIVE_USER_KEY, demoUser.id);
+      setAuthStatus("", "");
       closeModal("auth-modal");
       switchView(currentView);
     });
@@ -2872,9 +3087,11 @@
 
   async function init() {
     try {
+      initFirebaseAuth();
       await loadCurriculum();
       bindEvents();
       renderDashboard();
+      renderAuthCard();
     } catch (err) {
       document.getElementById("main-content").innerHTML = `
         <div style="padding:24px;background:#fef2f2;border-radius:16px;color:#991b1b">
