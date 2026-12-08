@@ -39,6 +39,15 @@
   let activeTestSelections = {};
   let activeTestSubmitted = false;
 
+  let phoneRecognition = null;
+  let isPhoneListening = false;
+  let phoneRestartWanted = false;
+  let phoneTranslateSeq = 0;
+  let phoneInterimTimer = null;
+  let phoneManualTimer = null;
+  let phoneCallLogs = [];
+  let lastPhoneViText = "";
+
   // ---------- Auth & Per-User State ----------
   function hashPass(str) {
     let h = 0;
@@ -2236,6 +2245,8 @@
   function renderMessages() {
     renderHeader();
     updateTranslatorUI();
+    initPhoneInterpreterSupport();
+    renderPhoneCallLogs();
     if (!addonsData) return;
     document.getElementById("messages-templates-grid").innerHTML = addonsData.quick_messages
       .map(
@@ -2532,8 +2543,279 @@
     });
   }
 
+  // ---------- Live Phone Call Interpreter (EN -> VI) ----------
+  function getSpeechRecognitionCtor() {
+    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  }
+
+  function speakVietnameseText(text) {
+    if (!("speechSynthesis" in window) || !text) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const allVoices = window.speechSynthesis.getVoices() || [];
+    const viVoice = allVoices.find((v) => v.lang && v.lang.toLowerCase().startsWith("vi"));
+    u.lang = viVoice?.lang || "vi-VN";
+    if (viVoice) u.voice = viVoice;
+    u.rate = 1.0;
+    window.speechSynthesis.speak(u);
+  }
+
+  function initPhoneInterpreterSupport() {
+    const noteEl = document.getElementById("phone-support-note");
+    if (!noteEl) return;
+    if (!getSpeechRecognitionCtor()) {
+      noteEl.hidden = false;
+      noteEl.textContent =
+        "Trình duyệt này chưa hỗ trợ nhận diện giọng nói trực tiếp (Web Speech API). Hãy dùng Google Chrome hoặc Microsoft Edge (trên HTTPS), hoặc gõ/dán câu tiếng Anh vào ô bên dưới để dịch ngay.";
+      updatePhoneListenUI("Chỉ dịch văn bản", "error");
+    } else if (!isPhoneListening) {
+      noteEl.hidden = true;
+    }
+  }
+
+  function updatePhoneListenUI(statusText, tone = "") {
+    const listenBtn = document.getElementById("btn-phone-listen");
+    const badge = document.getElementById("phone-listen-badge");
+    const topPill = document.getElementById("btn-open-phone-call");
+    const topLabel = document.getElementById("top-phone-label");
+
+    if (listenBtn) {
+      listenBtn.classList.toggle("listening", isPhoneListening);
+      listenBtn.textContent = isPhoneListening ? "⏹ Dừng nghe" : "🎙️ Bắt đầu nghe (EN → VI)";
+    }
+    if (badge) {
+      badge.textContent = statusText || (isPhoneListening ? "● Đang nghe (EN)" : "Ready");
+      badge.className = tone ? `phone-status-badge ${tone}` : "phone-status-badge";
+    }
+    if (topPill) {
+      topPill.classList.toggle("listening", isPhoneListening);
+    }
+    if (topLabel) {
+      topLabel.textContent = isPhoneListening ? "Đang nghe..." : "Nghe phụ huynh";
+    }
+  }
+
+  function renderPhoneCallLogs() {
+    const listEl = document.getElementById("phone-call-log");
+    const countEl = document.getElementById("phone-log-count");
+    if (!listEl || !countEl) return;
+
+    countEl.textContent = `${phoneCallLogs.length} câu`;
+    if (phoneCallLogs.length === 0) {
+      listEl.innerHTML =
+        `<li class="phone-log-empty">Chưa có câu hội thoại nào. Bấm <strong>Bắt đầu nghe</strong> khi nhận cuộc gọi.</li>`;
+      return;
+    }
+
+    listEl.innerHTML = phoneCallLogs
+      .map(
+        (item) => `
+        <li class="phone-log-item">
+          <div class="phone-log-text">
+            <span class="phone-log-time">${esc(item.time)}</span>
+            <p class="phone-log-en">${esc(item.en)}</p>
+            <p class="phone-log-vi">${esc(item.vi)}</p>
+          </div>
+          <div class="phone-log-actions">
+            <button type="button" class="btn-line-audio" data-phone-speak="${esc(item.en)}">🔊 EN</button>
+            <button type="button" class="btn-outline-pill" data-phone-reply="${esc(item.en)}">💬 Trả lời</button>
+          </div>
+        </li>
+      `
+      )
+      .join("");
+  }
+
+  async function translatePhoneText(enText, { appendToLog = false } = {}) {
+    const trimmed = (enText || "").trim();
+    const viBox = document.getElementById("phone-vi-live");
+    const modeEl = document.getElementById("phone-translate-mode");
+    if (!viBox) return;
+
+    if (!trimmed) {
+      lastPhoneViText = "";
+      viBox.textContent = "Bản dịch tiếng Việt sẽ hiện tự động ở đây...";
+      if (modeEl) modeEl.textContent = "";
+      return;
+    }
+
+    const seq = ++phoneTranslateSeq;
+    if (modeEl) modeEl.textContent = "Đang dịch...";
+    const res = await translateMessage(trimmed, "en-vi");
+    if (!appendToLog && seq !== phoneTranslateSeq) return;
+
+    const viText = res.translated || "";
+    lastPhoneViText = viText;
+    viBox.textContent = viText || "Không dịch được nội dung này.";
+    if (modeEl) {
+      if (res.mode === "curated") modeEl.textContent = "✓ Mẫu câu xe buýt";
+      else if (res.mode === "online") modeEl.textContent = "✓ Đã dịch";
+      else modeEl.textContent = "✓ Dịch offline";
+    }
+
+    if (appendToLog && viText) {
+      const time = new Date().toLocaleTimeString("vi-VN", { hour12: false });
+      phoneCallLogs.unshift({ id: `${Date.now()}-${seq}`, time, en: trimmed, vi: viText });
+      if (phoneCallLogs.length > 40) phoneCallLogs.length = 40;
+      renderPhoneCallLogs();
+    }
+  }
+
+  function stopPhoneListening() {
+    phoneRestartWanted = false;
+    isPhoneListening = false;
+    if (phoneInterimTimer) {
+      clearTimeout(phoneInterimTimer);
+      phoneInterimTimer = null;
+    }
+    if (phoneRecognition) {
+      try {
+        phoneRecognition.onend = null;
+        phoneRecognition.stop();
+      } catch (_) {}
+      phoneRecognition = null;
+    }
+    const interimEl = document.getElementById("phone-en-interim");
+    if (interimEl) interimEl.textContent = "";
+    updatePhoneListenUI("Ready", "");
+  }
+
+  function startPhoneListening() {
+    const Ctor = getSpeechRecognitionCtor();
+    const noteEl = document.getElementById("phone-support-note");
+    if (!Ctor) {
+      initPhoneInterpreterSupport();
+      return;
+    }
+
+    if (phoneRecognition) {
+      try {
+        phoneRecognition.onend = null;
+        phoneRecognition.abort();
+      } catch (_) {}
+    }
+
+    const langSelect = document.getElementById("phone-lang-select");
+    const rec = new Ctor();
+    rec.lang = (langSelect && langSelect.value) || "en-US";
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+
+    phoneRecognition = rec;
+    phoneRestartWanted = true;
+
+    rec.onstart = () => {
+      isPhoneListening = true;
+      if (noteEl) noteEl.hidden = true;
+      updatePhoneListenUI("● Đang nghe (EN)", "listening");
+    };
+
+    rec.onresult = (event) => {
+      let finalChunk = "";
+      let interimChunk = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const res = event.results[i];
+        const transcript = (res[0] && res[0].transcript ? res[0].transcript : "").trim();
+        if (!transcript) continue;
+        if (res.isFinal) {
+          finalChunk += (finalChunk ? " " : "") + transcript;
+        } else {
+          interimChunk += (interimChunk ? " " : "") + transcript;
+        }
+      }
+
+      const enInput = document.getElementById("phone-en-live");
+      const interimEl = document.getElementById("phone-en-interim");
+
+      if (finalChunk) {
+        if (phoneInterimTimer) {
+          clearTimeout(phoneInterimTimer);
+          phoneInterimTimer = null;
+        }
+        if (enInput) enInput.value = finalChunk;
+        if (interimEl) interimEl.textContent = "";
+        translatePhoneText(finalChunk, { appendToLog: true });
+      } else if (interimChunk) {
+        if (interimEl) interimEl.textContent = `Đang nghe: ${interimChunk}`;
+        if (phoneInterimTimer) clearTimeout(phoneInterimTimer);
+        phoneInterimTimer = setTimeout(() => {
+          if (enInput) enInput.value = interimChunk;
+          translatePhoneText(interimChunk, { appendToLog: false });
+        }, 550);
+      }
+    };
+
+    rec.onerror = (event) => {
+      const errCode = event && event.error ? event.error : "";
+      if (errCode === "no-speech") return;
+      if (errCode === "aborted" && !phoneRestartWanted) return;
+
+      if (errCode === "not-allowed" || errCode === "service-not-allowed") {
+        phoneRestartWanted = false;
+        isPhoneListening = false;
+        if (noteEl) {
+          noteEl.hidden = false;
+          noteEl.textContent =
+            "Micro chưa được cấp quyền. Hãy bấm biểu tượng ổ khóa trên thanh địa chỉ trình duyệt -> Cho phép Microphone rồi thử lại.";
+        }
+        updatePhoneListenUI("Mic bị chặn", "error");
+        return;
+      }
+
+      if (errCode === "audio-capture") {
+        phoneRestartWanted = false;
+        isPhoneListening = false;
+        if (noteEl) {
+          noteEl.hidden = false;
+          noteEl.textContent = "Không tìm thấy micro trên thiết bị. Vui lòng kiểm tra tai nghe/micro.";
+        }
+        updatePhoneListenUI("Không có Mic", "error");
+        return;
+      }
+
+      if (errCode === "network" && noteEl) {
+        noteEl.hidden = false;
+        noteEl.textContent = "Lỗi kết nối mạng khi nhận diện giọng nói. Vui lòng kiểm tra internet.";
+        updatePhoneListenUI("Lỗi mạng", "error");
+      }
+    };
+
+    rec.onend = () => {
+      if (phoneRestartWanted) {
+        setTimeout(() => {
+          if (phoneRestartWanted) {
+            try {
+              rec.start();
+            } catch (_) {
+              stopPhoneListening();
+            }
+          }
+        }, 220);
+      } else {
+        isPhoneListening = false;
+        updatePhoneListenUI("Ready", "");
+      }
+    };
+
+    try {
+      rec.start();
+    } catch (_) {
+      stopPhoneListening();
+    }
+  }
+
   // ---------- Event Bindings ----------
   function bindEvents() {
+    // Top bar Phone Call shortcut
+    const openPhoneBtn = document.getElementById("btn-open-phone-call");
+    if (openPhoneBtn) {
+      openPhoneBtn.addEventListener("click", () => {
+        switchView("messages");
+        const card = document.getElementById("phone-interpreter-card");
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
     // Left nav
     document.querySelectorAll(".side-nav .nav-item").forEach((btn) => {
       btn.addEventListener("click", () => switchView(btn.dataset.view));
@@ -2873,6 +3155,93 @@
       document.getElementById("translate-output").value = "";
       document.getElementById("translate-status").textContent = "";
     });
+
+    // Live Phone Call Interpreter (EN -> VI)
+    const phoneListenBtn = document.getElementById("btn-phone-listen");
+    if (phoneListenBtn) {
+      phoneListenBtn.addEventListener("click", () => {
+        if (isPhoneListening) stopPhoneListening();
+        else startPhoneListening();
+      });
+    }
+
+    const phoneLangSelect = document.getElementById("phone-lang-select");
+    if (phoneLangSelect) {
+      phoneLangSelect.addEventListener("change", () => {
+        if (isPhoneListening) {
+          stopPhoneListening();
+          startPhoneListening();
+        }
+      });
+    }
+
+    const phoneEnInput = document.getElementById("phone-en-live");
+    if (phoneEnInput) {
+      phoneEnInput.addEventListener("input", () => {
+        if (phoneManualTimer) clearTimeout(phoneManualTimer);
+        phoneManualTimer = setTimeout(() => {
+          translatePhoneText(phoneEnInput.value, { appendToLog: false });
+        }, 450);
+      });
+    }
+
+    const phoneTranslateNowBtn = document.getElementById("btn-phone-translate-now");
+    if (phoneTranslateNowBtn && phoneEnInput) {
+      phoneTranslateNowBtn.addEventListener("click", () => {
+        translatePhoneText(phoneEnInput.value, { appendToLog: true });
+      });
+    }
+
+    const phoneSpeakViBtn = document.getElementById("btn-phone-speak-vi");
+    if (phoneSpeakViBtn) {
+      phoneSpeakViBtn.addEventListener("click", () => {
+        const text = lastPhoneViText || document.getElementById("phone-vi-live")?.textContent?.trim() || "";
+        if (!text || text.startsWith("Bản dịch tiếng Việt sẽ hiện")) return;
+        speakVietnameseText(text);
+      });
+    }
+
+    const phoneClearBtn = document.getElementById("btn-phone-clear");
+    if (phoneClearBtn) {
+      phoneClearBtn.addEventListener("click", () => {
+        phoneCallLogs = [];
+        lastPhoneViText = "";
+        if (phoneEnInput) phoneEnInput.value = "";
+        const interimEl = document.getElementById("phone-en-interim");
+        if (interimEl) interimEl.textContent = "";
+        const viBox = document.getElementById("phone-vi-live");
+        if (viBox) viBox.textContent = "Bản dịch tiếng Việt sẽ hiện tự động ở đây...";
+        const modeEl = document.getElementById("phone-translate-mode");
+        if (modeEl) modeEl.textContent = "";
+        renderPhoneCallLogs();
+      });
+    }
+
+    const phoneLogList = document.getElementById("phone-call-log");
+    if (phoneLogList) {
+      phoneLogList.addEventListener("click", (e) => {
+        const speakBtn = e.target.closest("[data-phone-speak]");
+        if (speakBtn) {
+          speakSingleUtterance(speakBtn.dataset.phoneSpeak, parentVoiceProfile);
+          return;
+        }
+        const replyBtn = e.target.closest("[data-phone-reply]");
+        if (replyBtn) {
+          translateDirection = "vi-en";
+          updateTranslatorUI();
+          const replyInput = document.getElementById("translate-input");
+          const replyStatus = document.getElementById("translate-status");
+          if (replyStatus) {
+            replyStatus.textContent = `Đang soạn trả lời cho: "${replyBtn.dataset.phoneReply.slice(0, 48)}..."`;
+          }
+          if (replyInput) {
+            replyInput.value = "";
+            replyInput.focus();
+            replyInput.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+        }
+      });
+    }
 
     // Auth modal (Firebase Google / Facebook Auth)
     document.getElementById("btn-open-auth").addEventListener("click", () => {

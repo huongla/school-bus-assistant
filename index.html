@@ -123,6 +123,11 @@
           </div>
 
           <div class="top-bar-actions">
+            <button type="button" class="phone-call-pill" id="btn-open-phone-call" title="Nghe điện thoại phụ huynh và dịch sang tiếng Việt">
+              <span aria-hidden="true">🎙️</span>
+              <span id="top-phone-label">Nghe phụ huynh</span>
+            </button>
+
             <button type="button" class="level-pill" id="btn-level-cycle" title="Switch active curriculum level">
               <span id="active-level-badge">Level 1 • Basic</span>
             </button>
@@ -366,6 +371,71 @@
         <!-- VIEW 6: MESSAGES (BIDIRECTIONAL TRANSLATOR + QUICK SMS TEMPLATES) -->
         <section id="view-messages" class="view-section" hidden>
           <div class="section-header-bar">
+            <div>
+              <h2>Live Phone Call Listener &amp; Parent Messages</h2>
+              <p class="muted-sub">Nghe điện thoại phụ huynh nói tiếng Anh để dịch sang tiếng Việt, hoặc dịch tin nhắn gửi phụ huynh</p>
+            </div>
+          </div>
+
+          <!-- LIVE PHONE CALL INTERPRETER (EN -> VI) -->
+          <div class="phone-interpreter-card" id="phone-interpreter-card">
+            <div class="phone-card-head">
+              <div>
+                <h3>🎙️ Nghe điện thoại phụ huynh (EN → VI)</h3>
+                <p class="vi-note-sm" style="margin: 2px 0 0">Bật loa ngoài điện thoại gần micro — hệ thống tự nhận diện tiếng Anh và dịch sang tiếng Việt tức thì.</p>
+              </div>
+              <div class="phone-head-controls">
+                <select id="phone-lang-select" class="mini-select" aria-label="Parent English accent">
+                  <option value="en-US">English (US)</option>
+                  <option value="en-GB">English (UK)</option>
+                  <option value="en-AU">English (AU)</option>
+                  <option value="en-SG">English (SG)</option>
+                </select>
+                <span class="phone-status-badge" id="phone-listen-badge">Ready</span>
+              </div>
+            </div>
+
+            <div class="phone-action-bar">
+              <button type="button" class="btn-phone-listen" id="btn-phone-listen">
+                🎙️ Bắt đầu nghe (EN → VI)
+              </button>
+              <button type="button" class="btn-outline-pill" id="btn-phone-translate-now">↻ Dịch đoạn đang hiển thị</button>
+              <button type="button" class="btn-line-audio" id="btn-phone-speak-vi">🔊 Đọc tiếng Việt</button>
+              <button type="button" class="btn-outline-pill" id="btn-phone-clear">↺ Xóa nhật ký</button>
+            </div>
+
+            <p id="phone-support-note" class="phone-support-note" hidden></p>
+
+            <div class="phone-live-grid">
+              <div class="translator-pane">
+                <label for="phone-en-live">Phụ huynh đang nói (English)</label>
+                <textarea id="phone-en-live" rows="3" placeholder="Bấm 'Bắt đầu nghe' khi phụ huynh gọi tới (hoặc gõ/dán câu tiếng Anh vào đây để dịch nhanh)..."></textarea>
+                <p class="phone-interim-line" id="phone-en-interim" aria-live="polite"></p>
+              </div>
+
+              <div class="translator-pane">
+                <div class="phone-vi-label-row">
+                  <label>Hiểu nhanh (Tiếng Việt)</label>
+                  <span class="translate-status" id="phone-translate-mode"></span>
+                </div>
+                <div id="phone-vi-live" class="phone-vi-output" aria-live="polite">
+                  Bản dịch tiếng Việt sẽ hiện tự động ở đây...
+                </div>
+              </div>
+            </div>
+
+            <div class="phone-log-wrap">
+              <div class="phone-log-head">
+                <strong>Nhật ký cuộc gọi vừa nghe</strong>
+                <span class="muted-xs" id="phone-log-count">0 câu</span>
+              </div>
+              <ul id="phone-call-log" class="phone-call-log">
+                <li class="phone-log-empty">Chưa có câu hội thoại nào. Bấm <strong>Bắt đầu nghe</strong> khi nhận cuộc gọi.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="section-header-bar" style="margin-top: 22px;">
             <div>
               <h2>Parent Message Translator &amp; Quick SMS</h2>
               <p class="muted-sub">Translate messages between Vietnamese and English, then copy to Zalo, Viber, or SMS</p>
