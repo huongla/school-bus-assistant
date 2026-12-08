@@ -1,8 +1,7 @@
-const CACHE_NAME = "ecourse-bus-assistant-v3";
+const CACHE_NAME = "ecourse-bus-assistant-v4";
 
 const PRECACHE_ASSETS = [
   "./",
-  "./index.html",
   "./styles.css",
   "./app.js",
   "./manifest.webmanifest",
@@ -21,10 +20,30 @@ const PRECACHE_ASSETS = [
   "./data/curriculum-addons.json"
 ];
 
+async function cleanResponse(res) {
+  if (!res || !res.redirected) return res;
+  const buf = await res.arrayBuffer();
+  return new Response(buf, {
+    status: res.status,
+    statusText: res.statusText,
+    headers: res.headers
+  });
+}
+
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_ASSETS))
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await Promise.all(
+        PRECACHE_ASSETS.map(async (assetUrl) => {
+          const res = await fetch(assetUrl, { cache: "no-cache" });
+          if (res && res.ok) {
+            const clean = await cleanResponse(res.clone());
+            await cache.put(assetUrl, clean);
+          }
+        })
+      );
+    })
   );
 });
 
@@ -54,13 +73,13 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          if (res && res.ok) {
+          if (res && res.ok && !res.redirected) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put("./index.html", copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put("./", copy));
           }
           return res;
         })
-        .catch(() => caches.match("./index.html"))
+        .catch(() => caches.match("./"))
     );
     return;
   }
@@ -76,7 +95,7 @@ self.addEventListener("fetch", (event) => {
         (cached) =>
           cached ||
           fetch(request).then((res) => {
-            if (res && res.ok) {
+            if (res && res.ok && !res.redirected) {
               const copy = res.clone();
               caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
             }
@@ -90,7 +109,7 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(request)
       .then((res) => {
-        if (res && res.ok) {
+        if (res && res.ok && !res.redirected) {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
         }

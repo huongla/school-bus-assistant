@@ -2824,7 +2824,7 @@
 
   function isInAppBrowser() {
     const ua = window.navigator.userAgent || "";
-    return /FBAN|FBAV|FB_IAB|Messenger|Zalo|Line|Instagram|TikTok/i.test(ua);
+    return /FBAN|FBAV|FB_IAB|Messenger|Zalo|Line|Instagram|TikTok|Telegram|Viber|\bwv\b/i.test(ua);
   }
 
   function showInstallToast(message, durationMs = 4500) {
@@ -2854,9 +2854,10 @@
   }
 
   async function triggerNativeInstallPrompt() {
-    if (!deferredInstallPrompt) return false;
-    const promptEvent = deferredInstallPrompt;
+    const promptEvent = deferredInstallPrompt || window.__deferredInstallPrompt;
+    if (!promptEvent) return false;
     deferredInstallPrompt = null;
+    window.__deferredInstallPrompt = null;
     pendingAutoInstall = false;
     promptEvent.prompt();
     try {
@@ -2906,15 +2907,23 @@
   }
 
   function initPwa() {
+    if (window.__deferredInstallPrompt) {
+      deferredInstallPrompt = window.__deferredInstallPrompt;
+    }
+
     updateInstallButtonsVisibility();
 
     if (new URLSearchParams(window.location.search).get("autoinstall") === "1" && !isStandaloneApp()) {
       pendingAutoInstall = true;
+      if (deferredInstallPrompt) {
+        triggerNativeInstallPrompt();
+      }
     }
 
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
+      window.__deferredInstallPrompt = e;
       updateInstallButtonsVisibility();
       if (pendingAutoInstall) {
         triggerNativeInstallPrompt();
@@ -2923,13 +2932,14 @@
 
     window.addEventListener("appinstalled", () => {
       deferredInstallPrompt = null;
+      window.__deferredInstallPrompt = null;
       pendingAutoInstall = false;
       updateInstallButtonsVisibility();
       showInstallToast("✓ Đã cài đặt xong! Biểu tượng Bus Assistant đã có trên màn hình điện thoại.", 4500);
     });
 
     if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
+      navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
     }
   }
 
