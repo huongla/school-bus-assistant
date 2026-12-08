@@ -311,15 +311,10 @@ textarea {
 .top-bar {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  gap: 12px 16px;
+  align-items: flex-start;
+  gap: 16px;
   flex-wrap: wrap;
   margin-bottom: 22px;
-}
-
-.top-bar-greeting {
-  margin-right: auto;
-  min-width: 0;
 }
 
 .date-label {
@@ -332,24 +327,16 @@ textarea {
 .greeting-title {
   margin: 0;
   font-size: calc(1.9rem - 6px);
-  line-height: 1.2;
   font-weight: 800;
   letter-spacing: -0.025em;
   color: var(--ink);
 }
 
-.top-bar-pills {
+.top-bar-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-}
-
-.top-bar-user-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
 }
 
 .install-app-pill {
@@ -2481,29 +2468,10 @@ textarea {
   .center-pane {
     padding: 16px 14px 22px;
   }
-  .top-bar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-    gap: 10px 8px;
-  }
-  .top-bar-greeting {
-    grid-column: 1;
-    grid-row: 1;
-    margin-right: 0;
-  }
   .greeting-title {
     font-size: calc(1.45rem - 6px);
   }
-  .top-bar-user-actions {
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: end;
-    gap: 6px;
-  }
-  .top-bar-pills {
-    grid-column: 1 / -1;
-    grid-row: 2;
+  .top-bar-actions {
     gap: 8px;
   }
   .level-pill {
