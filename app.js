@@ -47,6 +47,7 @@
   let phoneManualTimer = null;
   let phoneCallLogs = [];
   let lastPhoneViText = "";
+  let deferredInstallPrompt = null;
 
   // ---------- Auth & Per-User State ----------
   function hashPass(str) {
@@ -2805,6 +2806,87 @@
     }
   }
 
+  // ---------- PWA Service Worker & App Install ----------
+  function isStandaloneApp() {
+    return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  }
+
+  function isIosDevice() {
+    return /iphone|ipad|ipod/i.test(window.navigator.userAgent || "");
+  }
+
+  function updateInstallButtonsVisibility() {
+    const installed = isStandaloneApp();
+    ["btn-install-app", "btn-install-app-top"].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.hidden = installed;
+    });
+  }
+
+  function showInstallGuideModal() {
+    const titleEl = document.getElementById("info-modal-title");
+    const bodyEl = document.getElementById("info-modal-body");
+    if (!titleEl || !bodyEl) return;
+
+    titleEl.textContent = "Cài đặt App về màn hình chính";
+    if (isIosDevice()) {
+      bodyEl.innerHTML = `
+        <p><strong>Trên iPhone / iPad (Safari):</strong></p>
+        <ol style="padding-left:18px;line-height:1.7">
+          <li>Mở trang này bằng trình duyệt <strong>Safari</strong>.</li>
+          <li>Bấm biểu tượng <strong>Chia sẻ (Share ⬆️)</strong> ở thanh công cụ phía dưới.</li>
+          <li>Cuộn xuống chọn <strong>Thêm vào MH chính (Add to Home Screen)</strong>.</li>
+          <li>Bấm <strong>Thêm (Add)</strong> — biểu tượng <em>Bus Assistant</em> sẽ hiện như app thật!</li>
+        </ol>
+      `;
+    } else {
+      bodyEl.innerHTML = `
+        <p><strong>Trên Android (Chrome / Edge):</strong></p>
+        <ol style="padding-left:18px;line-height:1.7">
+          <li>Bấm menu <strong>⋮</strong> (góc trên bên phải trình duyệt).</li>
+          <li>Chọn <strong>Cài đặt ứng dụng</strong> hoặc <strong>Thêm vào màn hình chính</strong>.</li>
+          <li>Xác nhận <strong>Cài đặt</strong> để mở app toàn màn hình và dùng được cả khi mất mạng.</li>
+        </ol>
+        <p class="vi-note-sm"><strong>Trên máy tính (Chrome/Edge):</strong> Bấm biểu tượng <strong>⊕ Cài đặt</strong> ở cuối thanh địa chỉ.</p>
+      `;
+    }
+    openModal("info-modal");
+  }
+
+  async function handleInstallAppClick() {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      try {
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === "accepted") {
+          deferredInstallPrompt = null;
+          updateInstallButtonsVisibility();
+        }
+      } catch (_) {}
+      return;
+    }
+    showInstallGuideModal();
+  }
+
+  function initPwa() {
+    updateInstallButtonsVisibility();
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      updateInstallButtonsVisibility();
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      updateInstallButtonsVisibility();
+    });
+
+    if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  }
+
   // ---------- Event Bindings ----------
   function bindEvents() {
     // Top bar Phone Call shortcut
@@ -3413,6 +3495,11 @@
       openModal("info-modal");
     });
 
+    ["btn-install-app", "btn-install-app-top"].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.addEventListener("click", handleInstallAppClick);
+    });
+
     // Close modal buttons
     document.querySelectorAll("[data-close-modal]").forEach((btn) => {
       btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
@@ -3444,10 +3531,17 @@
 
   async function init() {
     try {
+      initPwa();
       initFirebaseAuth();
       await loadCurriculum();
       bindEvents();
-      renderDashboard();
+      const urlView = new URLSearchParams(window.location.search).get("view");
+      const allowedViews = ["dashboard", "courses", "materials", "messages", "achievements"];
+      if (urlView && allowedViews.includes(urlView)) {
+        switchView(urlView);
+      } else {
+        renderDashboard();
+      }
       renderAuthCard();
     } catch (err) {
       document.getElementById("main-content").innerHTML = `

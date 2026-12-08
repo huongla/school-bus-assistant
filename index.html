@@ -2,8 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ECourse — School Bus Assistant English Training</title>
+  <meta name="theme-color" content="#2e93a3" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Bus Assistant" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -101,6 +108,10 @@
         </div>
 
         <div class="sidebar-footer">
+          <button type="button" class="nav-item compact install-nav-btn" id="btn-install-app" hidden>
+            <span class="nav-icon" aria-hidden="true">📲</span>
+            <span>Cài đặt App</span>
+          </button>
           <button type="button" class="nav-item compact" id="btn-open-settings">
             <span class="nav-icon" aria-hidden="true">⚙</span>
             <span>Settings</span>
@@ -123,6 +134,11 @@
           </div>
 
           <div class="top-bar-actions">
+            <button type="button" class="install-app-pill" id="btn-install-app-top" title="Cài đặt ứng dụng về màn hình chính" hidden>
+              <span aria-hidden="true">📲</span>
+              <span>Cài App</span>
+            </button>
+
             <button type="button" class="phone-call-pill" id="btn-open-phone-call" title="Nghe điện thoại phụ huynh và dịch sang tiếng Việt">
               <span aria-hidden="true">🎙️</span>
               <span id="top-phone-label">Nghe phụ huynh</span>

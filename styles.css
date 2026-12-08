@@ -264,6 +264,16 @@ textarea {
   filter: brightness(0.95);
 }
 
+.install-nav-btn {
+  color: var(--teal-dark);
+  font-weight: 700;
+}
+
+.install-nav-btn[hidden],
+.install-app-pill[hidden] {
+  display: none;
+}
+
 .sidebar-footer {
   display: flex;
   flex-direction: column;
@@ -304,7 +314,27 @@ textarea {
 .top-bar-actions {
   display: flex;
   align-items: center;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.install-app-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1.5px solid #2e93a3;
+  background: var(--teal);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 7px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.install-app-pill:hover {
+  background: var(--teal-dark);
 }
 
 .phone-call-pill {
@@ -2379,7 +2409,17 @@ textarea {
     color: var(--teal-dark);
   }
   .upgrade-card,
-  .sidebar-footer {
+  .install-nav-btn {
+  color: var(--teal-dark);
+  font-weight: 700;
+}
+
+.install-nav-btn[hidden],
+.install-app-pill[hidden] {
+  display: none;
+}
+
+.sidebar-footer {
     display: none;
   }
   .bento-grid,
