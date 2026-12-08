@@ -434,16 +434,6 @@
       btn.classList.toggle("active", btn.dataset.view === viewName);
     });
 
-    const shell = document.querySelector(".ecourse-shell");
-    if (shell) {
-      shell.classList.toggle("bus-ops-active", viewName === "bus-ops");
-    }
-
-    const livePill = document.getElementById("btn-open-bus-ops");
-    if (livePill) {
-      livePill.classList.toggle("active", viewName === "bus-ops");
-    }
-
     document.querySelectorAll(".view-section").forEach((sec) => {
       const show = sec.id === `view-${viewName}`;
       sec.classList.toggle("active", show);
@@ -2349,13 +2339,6 @@
       btn.addEventListener("click", () => switchView(btn.dataset.view));
     });
 
-    const openBusOpsBtn = document.getElementById("btn-open-bus-ops");
-    if (openBusOpsBtn) {
-      openBusOpsBtn.addEventListener("click", () => {
-        switchView(currentView === "bus-ops" ? "dashboard" : "bus-ops");
-      });
-    }
-
     // Top level pill
     document.getElementById("btn-level-cycle").addEventListener("click", () => {
       activeLevel = (activeLevel % 4) + 1;
@@ -2889,7 +2872,7 @@
     document.querySelectorAll("[data-close-modal]").forEach((btn) => {
       btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
     });
-    document.querySelectorAll(".modal-backdrop:not(#student-modal)").forEach((bd) => {
+    document.querySelectorAll(".modal-backdrop").forEach((bd) => {
       bd.addEventListener("click", (e) => {
         if (e.target === bd) bd.hidden = true;
       });
@@ -2920,15 +2903,13 @@
       bindEvents();
       renderDashboard();
     } catch (err) {
-      document.getElementById("dashboard-lessons-stack").innerHTML = `
-        <div style="padding:20px;background:#fef2f2;border-radius:14px;color:#991b1b">
-          <h3>Unable to load ECourse JSON files</h3>
-          <p>Please serve this folder over HTTP (for example using <code>serve.ps1</code>) so the browser can load <code>data/</code>.</p>
-          <p>You can still use <strong>Live Bus Console</strong> in the sidebar.</p>
+      document.getElementById("main-content").innerHTML = `
+        <div style="padding:24px;background:#fef2f2;border-radius:16px;color:#991b1b">
+          <h2>Unable to load modular JSON files</h2>
+          <p>Please serve this folder over HTTP (for example using <code>serve.ps1</code>) so the browser can load the 6 files in <code>/data/</code>.</p>
           <pre>${esc(err.message)}</pre>
         </div>
       `;
-      bindEvents();
     }
   }
 

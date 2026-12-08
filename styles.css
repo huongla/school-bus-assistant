@@ -307,31 +307,6 @@ textarea {
   gap: 14px;
 }
 
-.live-ops-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1.5px solid #cbd5e1;
-  background: #0f172a;
-  color: #fbbf24;
-  font-weight: 700;
-  font-size: 0.82rem;
-  padding: 7px 14px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: transform 0.12s ease, background-color 0.15s ease;
-}
-
-.live-ops-pill:hover {
-  background: #1e293b;
-}
-
-.live-ops-pill.active {
-  background: #fbbf24;
-  color: #0f172a;
-  border-color: #f59e0b;
-}
-
 .level-pill {
   border: none;
   background: var(--amber-soft);
@@ -1977,20 +1952,9 @@ textarea {
   font-size: 0.84rem;
 }
 
-.ecourse-shell.bus-ops-active {
-  grid-template-columns: 220px minmax(0, 1fr);
-}
-
-.ecourse-shell.bus-ops-active .right-sidebar {
-  display: none;
-}
-
 /* Responsive */
 @media (max-width: 1120px) {
   .ecourse-shell {
-    grid-template-columns: 200px minmax(0, 1fr);
-  }
-  .ecourse-shell.bus-ops-active {
     grid-template-columns: 200px minmax(0, 1fr);
   }
   .right-sidebar {
@@ -2031,8 +1995,7 @@ textarea {
   .app-viewport {
     padding: 10px;
   }
-  .ecourse-shell,
-  .ecourse-shell.bus-ops-active {
+  .ecourse-shell {
     grid-template-columns: minmax(0, 1fr);
     border-radius: 20px;
   }
@@ -2122,32 +2085,7 @@ textarea {
   .top-bar-actions {
     gap: 8px;
   }
-  .live-ops-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1.5px solid #cbd5e1;
-  background: #0f172a;
-  color: #fbbf24;
-  font-weight: 700;
-  font-size: 0.82rem;
-  padding: 7px 14px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: transform 0.12s ease, background-color 0.15s ease;
-}
-
-.live-ops-pill:hover {
-  background: #1e293b;
-}
-
-.live-ops-pill.active {
-  background: #fbbf24;
-  color: #0f172a;
-  border-color: #f59e0b;
-}
-
-.level-pill {
+  .level-pill {
     padding: 7px 12px;
     font-size: 0.78rem;
     min-height: 38px;

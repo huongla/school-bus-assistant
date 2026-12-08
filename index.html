@@ -3,9 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>School Bus Assistant — Live Route Console &amp; ECourse Training</title>
+  <title>ECourse — School Bus Assistant English Training</title>
   <link rel="stylesheet" href="styles.css" />
-  <link rel="stylesheet" href="bus-ops.css" />
 </head>
 <body>
   <div class="app-viewport">
@@ -18,7 +17,7 @@
               <span class="circle-teal"></span>
               <span class="circle-amber"></span>
             </div>
-            <span class="brand-name">Bus Assistant</span>
+            <span class="brand-name">ECourse</span>
           </div>
 
           <div class="brand-illustration">
@@ -36,18 +35,6 @@
               </svg>
             </span>
             <span>Dashboard</span>
-          </button>
-
-          <button type="button" class="nav-item" data-view="bus-ops">
-            <span class="nav-icon" aria-hidden="true">
-              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
-                <rect x="3" y="4" width="14" height="10" rx="2.5"/>
-                <path d="M3 9h14M6.5 14v2M13.5 14v2"/>
-                <circle cx="6.5" cy="11.5" r="1" fill="currentColor" stroke="none"/>
-                <circle cx="13.5" cy="11.5" r="1" fill="currentColor" stroke="none"/>
-              </svg>
-            </span>
-            <span>Live Bus Console</span>
           </button>
 
           <button type="button" class="nav-item" data-view="courses">
@@ -136,11 +123,6 @@
           </div>
 
           <div class="top-bar-actions">
-            <button type="button" class="live-ops-pill" id="btn-open-bus-ops" title="Open Live Route &amp; Student Safety Console">
-              <span aria-hidden="true">🚌</span>
-              <span>Live Route</span>
-            </button>
-
             <button type="button" class="level-pill" id="btn-level-cycle" title="Switch active curriculum level">
               <span id="active-level-badge">Level 1 • Basic</span>
             </button>
@@ -441,320 +423,6 @@
           </div>
           <div id="test-arena-container"></div>
         </section>
-
-        <!-- VIEW 8: LIVE ROUTE & STUDENT SAFETY CONSOLE -->
-        <section id="view-bus-ops" class="view-section" hidden>
-          <header class="app-header" role="banner">
-            <div class="header-brand">
-              <div class="bus-badge" aria-hidden="true">
-                <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
-                  <rect x="3" y="6" width="26" height="17" rx="4" fill="#FBBF24" stroke="#0F172A" stroke-width="2"/>
-                  <rect x="6" y="9" width="6" height="6" rx="1" fill="#0F172A"/>
-                  <rect x="14" y="9" width="6" height="6" rx="1" fill="#0F172A"/>
-                  <rect x="22" y="9" width="4" height="6" rx="1" fill="#0F172A"/>
-                  <circle cx="9" cy="24" r="3" fill="#0F172A" stroke="#F8FAFC" stroke-width="1.5"/>
-                  <circle cx="23" cy="24" r="3" fill="#0F172A" stroke="#F8FAFC" stroke-width="1.5"/>
-                </svg>
-              </div>
-              <div>
-                <h2 class="app-title">School Bus Assistant — Live Console</h2>
-                <p class="app-subtitle" id="header-trip-meta">Bus #42 • Oakridge District</p>
-              </div>
-            </div>
-
-            <div class="header-controls">
-              <div class="control-group">
-                <label for="route-select" class="sr-only">Active Route</label>
-                <select id="route-select" class="header-select" aria-label="Select route"></select>
-              </div>
-
-              <div class="control-group" role="group" aria-label="Trip period">
-                <button type="button" class="seg-btn active" id="btn-period-am" data-period="AM">AM Pickup</button>
-                <button type="button" class="seg-btn" id="btn-period-pm" data-period="PM">PM Drop-off</button>
-              </div>
-
-              <button type="button" class="icon-pill-btn" id="btn-voice-toggle" aria-pressed="false" title="Toggle voice stop announcements">
-                <span aria-hidden="true">🔊</span>
-                <span class="btn-label">Voice: Off</span>
-              </button>
-
-              <button type="button" class="icon-pill-btn" id="btn-contrast-toggle" aria-pressed="false" title="Toggle high-contrast sunlight mode">
-                <span aria-hidden="true">☀️</span>
-                <span class="btn-label">Sunlight</span>
-              </button>
-
-              <button type="button" class="icon-pill-btn danger-outline" id="btn-reset-demo" title="Reset demo trip state">
-                <span aria-hidden="true">↺</span>
-                <span class="btn-label">Reset</span>
-              </button>
-            </div>
-          </header>
-
-          <section class="kpi-strip" aria-label="Live trip summary">
-            <div class="kpi-card">
-              <span class="kpi-label">Trip Status</span>
-              <strong class="kpi-value" id="kpi-trip-status">In Progress</strong>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-label" id="kpi-onboard-label">On Bus Now</span>
-              <strong class="kpi-value accent" id="kpi-onboard">0 / 0</strong>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-label">Waiting / Remaining</span>
-              <strong class="kpi-value" id="kpi-waiting">0</strong>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-label">Absent / Notified</span>
-              <strong class="kpi-value muted" id="kpi-absent">0</strong>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-label">Schedule</span>
-              <strong class="kpi-value" id="kpi-schedule">On Time</strong>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-label">Safety Walk</span>
-              <strong class="kpi-value" id="kpi-safety">Pending</strong>
-            </div>
-          </section>
-
-          <nav class="tab-bar" aria-label="Assistant views" role="tablist">
-            <button type="button" role="tab" aria-selected="true" aria-controls="panel-route" id="tab-route" class="tab-btn active" data-tab="route">
-              Live Route &amp; Check-In
-            </button>
-            <button type="button" role="tab" aria-selected="false" aria-controls="panel-roster" id="tab-roster" class="tab-btn" data-tab="roster">
-              Full Manifest
-            </button>
-            <button type="button" role="tab" aria-selected="false" aria-controls="panel-seating" id="tab-seating" class="tab-btn" data-tab="seating">
-              Bus Cabin &amp; Seats
-            </button>
-            <button type="button" role="tab" aria-selected="false" aria-controls="panel-safety" id="tab-safety" class="tab-btn" data-tab="safety">
-              Safety &amp; Child Check
-            </button>
-            <button type="button" role="tab" aria-selected="false" aria-controls="panel-comms" id="tab-comms" class="tab-btn" data-tab="comms">
-              Dispatch &amp; Alerts
-            </button>
-          </nav>
-
-          <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
-
-          <div class="main-workspace">
-            <!-- TAB 1: LIVE ROUTE & CHECK-IN -->
-            <section id="panel-route" class="tab-panel active" role="tabpanel" aria-labelledby="tab-route">
-              <div class="route-grid">
-                <div class="route-primary">
-                  <article class="card spotlight-card" aria-labelledby="active-stop-heading">
-                    <div class="spotlight-top">
-                      <div>
-                        <span class="eyebrow" id="active-stop-seq">Stop 1 of 5</span>
-                        <h2 id="active-stop-heading" class="stop-title">Loading stop...</h2>
-                        <p class="stop-meta" id="active-stop-meta">Scheduled 07:15 AM • ETA 07:15 AM</p>
-                      </div>
-                      <div class="stop-nav-actions">
-                        <button type="button" class="btn btn-secondary" id="btn-prev-stop">← Previous Stop</button>
-                        <button type="button" class="btn btn-primary" id="btn-next-stop">Arrive / Next Stop →</button>
-                      </div>
-                    </div>
-
-                    <div class="stop-quick-bar">
-                      <button type="button" class="btn btn-success" id="btn-board-all-stop">
-                        ✓ Mark All Waiting at Stop
-                      </button>
-                      <button type="button" class="btn btn-outline" id="btn-announce-stop">
-                        📢 Announce Stop
-                      </button>
-                      <button type="button" class="btn btn-outline" id="btn-undo-action" disabled>
-                        ↩ Undo Last
-                      </button>
-                    </div>
-
-                    <div id="active-stop-students" class="student-list" aria-label="Students at current stop"></div>
-                  </article>
-
-                  <div id="stop-special-banner" class="alert-banner hidden" role="status">
-                    <span class="alert-icon" aria-hidden="true">⚠️</span>
-                    <div id="stop-special-text"></div>
-                  </div>
-                </div>
-
-                <aside class="route-sidebar" aria-label="Route map and stop sequence">
-                  <article class="card map-card">
-                    <div class="card-header">
-                      <h2>Route Map</h2>
-                      <div class="delay-control">
-                        <label for="delay-select">Delay:</label>
-                        <select id="delay-select" class="compact-select">
-                          <option value="0">On Time (0m)</option>
-                          <option value="5">+5 min</option>
-                          <option value="10">+10 min</option>
-                          <option value="15">+15 min</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div class="svg-map-wrap">
-                      <svg id="route-map-svg" viewBox="0 0 420 260" role="img" aria-label="Interactive school bus route map showing stops and current bus location"></svg>
-                    </div>
-                  </article>
-
-                  <article class="card timeline-card">
-                    <div class="card-header">
-                      <h2>Stop Timeline</h2>
-                      <span class="pill-count" id="timeline-progress-pill">0 / 0 done</span>
-                    </div>
-                    <ol id="stop-timeline" class="stop-timeline"></ol>
-                  </article>
-                </aside>
-              </div>
-            </section>
-
-            <!-- TAB 2: FULL STUDENT MANIFEST -->
-            <section id="panel-roster" class="tab-panel" role="tabpanel" aria-labelledby="tab-roster" hidden>
-              <article class="card">
-                <div class="roster-toolbar">
-                  <div class="search-field">
-                    <label for="roster-search">Search Student or Stop</label>
-                    <input type="search" id="roster-search" placeholder="Name, grade, stop, or allergy note..." />
-                  </div>
-                  <div class="filter-field">
-                    <label for="roster-status-filter">Status Filter</label>
-                    <select id="roster-status-filter">
-                      <option value="all">All Students</option>
-                      <option value="waiting">Waiting</option>
-                      <option value="onboard">On Bus</option>
-                      <option value="dropped">Dropped Off</option>
-                      <option value="absent">Absent / No-Show</option>
-                    </select>
-                  </div>
-                  <div class="roster-actions">
-                    <button type="button" class="btn btn-outline" id="btn-export-csv">⬇ Export CSV Report</button>
-                  </div>
-                </div>
-
-                <div class="table-scroll">
-                  <table class="manifest-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Student</th>
-                        <th scope="col">Stop</th>
-                        <th scope="col">Seat</th>
-                        <th scope="col">Safety / Medical Notes</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody id="roster-tbody"></tbody>
-                  </table>
-                </div>
-              </article>
-            </section>
-
-            <!-- TAB 3: BUS CABIN & SEATING -->
-            <section id="panel-seating" class="tab-panel" role="tabpanel" aria-labelledby="tab-seating" hidden>
-              <div class="seating-layout">
-                <article class="card">
-                  <div class="card-header">
-                    <h2>Bus Cabin Seating Map</h2>
-                    <div class="seat-legend" aria-label="Seat legend">
-                      <span class="legend-item"><span class="swatch occupied"></span> On Bus</span>
-                      <span class="legend-item"><span class="swatch assigned"></span> Assigned (Not Boarded)</span>
-                      <span class="legend-item"><span class="swatch priority"></span> Priority / Medical</span>
-                      <span class="legend-item"><span class="swatch empty"></span> Open</span>
-                    </div>
-                  </div>
-                  <p class="helper-text">Select any seat to inspect the assigned student, medical alerts, or check them in.</p>
-                  <div class="bus-cabin" id="bus-cabin-grid" role="region" aria-label="Interactive bus seat grid"></div>
-                </article>
-
-                <aside class="card seat-inspector" aria-label="Selected seat details">
-                  <h2>Seat Inspector</h2>
-                  <div id="seat-inspector-body" class="seat-inspector-body">
-                    <p class="muted-text">Tap a seat in the cabin diagram to view student details, guardian contact, and quick check-in actions.</p>
-                  </div>
-                </aside>
-              </div>
-            </section>
-
-            <!-- TAB 4: SAFETY & CHILD CHECK -->
-            <section id="panel-safety" class="tab-panel" role="tabpanel" aria-labelledby="tab-safety" hidden>
-              <div class="safety-grid">
-                <article class="card">
-                  <div class="card-header">
-                    <h2>Pre-Trip Safety Inspection</h2>
-                    <span class="pill-count" id="pretrip-progress-pill">0 / 0 checked</span>
-                  </div>
-                  <p class="helper-text">Complete before departing the depot or school loading zone.</p>
-                  <ul id="pretrip-list" class="checklist"></ul>
-                </article>
-
-                <article class="card">
-                  <div class="card-header">
-                    <h2>Post-Trip Sleeping Child Check</h2>
-                    <span class="pill-count" id="posttrip-status-pill">Required</span>
-                  </div>
-                  <p class="helper-text">Mandatory walk-through from front to rear seat before locking the bus.</p>
-
-                  <div id="child-check-guard" class="guard-box"></div>
-
-                  <ul id="posttrip-list" class="checklist"></ul>
-
-                  <div class="signoff-box">
-                    <label for="assistant-signature">Assistant Name / Sign-Off</label>
-                    <div class="signoff-row">
-                      <input type="text" id="assistant-signature" placeholder="Enter your full name" value="Elena Vance" />
-                      <button type="button" class="btn btn-primary" id="btn-complete-trip">
-                        Complete &amp; Certify Run
-                      </button>
-                    </div>
-                    <p id="certify-feedback" class="certify-feedback" aria-live="polite"></p>
-                  </div>
-                </article>
-              </div>
-            </section>
-
-            <!-- TAB 5: DISPATCH & ALERTS -->
-            <section id="panel-comms" class="tab-panel" role="tabpanel" aria-labelledby="tab-comms" hidden>
-              <div class="comms-grid">
-                <article class="card">
-                  <h2>Log Incident or Send Parent / Dispatch Update</h2>
-                  <form id="incident-form" class="incident-form">
-                    <div class="form-row">
-                      <label for="incident-type">Category</label>
-                      <select id="incident-type">
-                        <option value="delay">Traffic / Weather Delay</option>
-                        <option value="guardian">Parent Not at Stop</option>
-                        <option value="medical">Medical / First-Aid Note</option>
-                        <option value="behavior">Student Conduct Note</option>
-                        <option value="dispatch">Dispatch Radio Update</option>
-                      </select>
-                    </div>
-                    <div class="form-row">
-                      <label for="incident-stop">Related Stop</label>
-                      <select id="incident-stop"></select>
-                    </div>
-                    <div class="form-row">
-                      <label for="incident-message">Message / Details</label>
-                      <textarea id="incident-message" rows="3" required placeholder="Describe the update or incident..."></textarea>
-                    </div>
-                    <div class="quick-templates" aria-label="Quick message templates">
-                      <span class="template-label">Templates:</span>
-                      <button type="button" class="chip-btn" data-template="Running 10 minutes behind schedule due to road construction.">+10m Construction</button>
-                      <button type="button" class="chip-btn" data-template="Arriving at stop in 2 minutes. Please have students ready.">2-Min Arrival</button>
-                      <button type="button" class="chip-btn" data-template="No guardian present at stop; keeping student safely on bus per district protocol.">Guardian Absent</button>
-                    </div>
-                    <button type="submit" class="btn btn-primary">Send &amp; Log Update</button>
-                  </form>
-                </article>
-
-                <article class="card">
-                  <div class="card-header">
-                    <h2>Live Activity &amp; Dispatch Log</h2>
-                    <span class="pill-count" id="log-count-pill">0 entries</span>
-                  </div>
-                  <ul id="activity-log" class="activity-log"></ul>
-                </article>
-              </div>
-            </section>
-          </div>
-        </section>
       </main>
 
       <!-- RIGHT GOALS SIDEBAR -->
@@ -919,20 +587,6 @@
     </div>
   </div>
 
-  <!-- LIVE BUS CONSOLE: STUDENT / GUARDIAN VERIFICATION MODAL -->
-  <div id="student-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-student-name" hidden>
-    <div class="modal-card">
-      <div class="modal-header">
-        <h2 id="modal-student-name">Student Details</h2>
-        <button type="button" class="close-btn" id="btn-close-modal" aria-label="Close student details">✕</button>
-      </div>
-      <div id="modal-body" class="modal-body"></div>
-      <div class="modal-footer" id="modal-footer"></div>
-    </div>
-  </div>
-
-  <script src="bus-ops-data.js"></script>
-  <script src="bus-ops.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
