@@ -48,6 +48,8 @@
   let phoneCallLogs = [];
   let lastPhoneViText = "";
   let deferredInstallPrompt = null;
+  let pendingAutoInstall = false;
+  let installToastTimer = null;
 
   // ---------- Auth & Per-User State ----------
   function hashPass(str) {
@@ -2806,13 +2808,41 @@
     }
   }
 
-  // ---------- PWA Service Worker & App Install ----------
+  // ---------- PWA Service Worker & Auto App Install ----------
   function isStandaloneApp() {
     return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
   }
 
-  function isIosDevice() {
-    return /iphone|ipad|ipod/i.test(window.navigator.userAgent || "");
+  function detectDeviceOS() {
+    const ua = window.navigator.userAgent || "";
+    if (/iphone|ipad|ipod/i.test(ua) || (window.navigator.platform === "MacIntel" && window.navigator.maxTouchPoints > 1)) {
+      return "ios";
+    }
+    if (/android/i.test(ua)) return "android";
+    return "desktop";
+  }
+
+  function isInAppBrowser() {
+    const ua = window.navigator.userAgent || "";
+    return /FBAN|FBAV|FB_IAB|Messenger|Zalo|Line|Instagram|TikTok/i.test(ua);
+  }
+
+  function showInstallToast(message, durationMs = 4500) {
+    let toast = document.getElementById("pwa-install-toast");
+    if (!toast) {
+      toast = document.createElement("div");
+      toast.id = "pwa-install-toast";
+      toast.className = "install-toast";
+      toast.setAttribute("role", "status");
+      toast.setAttribute("aria-live", "polite");
+      document.body.appendChild(toast);
+    }
+    toast.textContent = message;
+    toast.hidden = false;
+    if (installToastTimer) clearTimeout(installToastTimer);
+    installToastTimer = setTimeout(() => {
+      toast.hidden = true;
+    }, durationMs);
   }
 
   function updateInstallButtonsVisibility() {
@@ -2823,63 +2853,79 @@
     });
   }
 
-  function showInstallGuideModal() {
-    const titleEl = document.getElementById("info-modal-title");
-    const bodyEl = document.getElementById("info-modal-body");
-    if (!titleEl || !bodyEl) return;
-
-    titleEl.textContent = "Cài đặt App về màn hình chính";
-    if (isIosDevice()) {
-      bodyEl.innerHTML = `
-        <p><strong>Trên iPhone / iPad (Safari):</strong></p>
-        <ol style="padding-left:18px;line-height:1.7">
-          <li>Mở trang này bằng trình duyệt <strong>Safari</strong>.</li>
-          <li>Bấm biểu tượng <strong>Chia sẻ (Share ⬆️)</strong> ở thanh công cụ phía dưới.</li>
-          <li>Cuộn xuống chọn <strong>Thêm vào MH chính (Add to Home Screen)</strong>.</li>
-          <li>Bấm <strong>Thêm (Add)</strong> — biểu tượng <em>Bus Assistant</em> sẽ hiện như app thật!</li>
-        </ol>
-      `;
-    } else {
-      bodyEl.innerHTML = `
-        <p><strong>Trên Android (Chrome / Edge):</strong></p>
-        <ol style="padding-left:18px;line-height:1.7">
-          <li>Bấm menu <strong>⋮</strong> (góc trên bên phải trình duyệt).</li>
-          <li>Chọn <strong>Cài đặt ứng dụng</strong> hoặc <strong>Thêm vào màn hình chính</strong>.</li>
-          <li>Xác nhận <strong>Cài đặt</strong> để mở app toàn màn hình và dùng được cả khi mất mạng.</li>
-        </ol>
-        <p class="vi-note-sm"><strong>Trên máy tính (Chrome/Edge):</strong> Bấm biểu tượng <strong>⊕ Cài đặt</strong> ở cuối thanh địa chỉ.</p>
-      `;
-    }
-    openModal("info-modal");
+  async function triggerNativeInstallPrompt() {
+    if (!deferredInstallPrompt) return false;
+    const promptEvent = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    pendingAutoInstall = false;
+    promptEvent.prompt();
+    try {
+      const choice = await promptEvent.userChoice;
+      if (choice && choice.outcome === "accepted") {
+        updateInstallButtonsVisibility();
+        showInstallToast("✓ Đang cài đặt Bus Assistant về màn hình chính...", 3500);
+      }
+    } catch (_) {}
+    return true;
   }
 
   async function handleInstallAppClick() {
-    if (deferredInstallPrompt) {
-      deferredInstallPrompt.prompt();
-      try {
-        const choice = await deferredInstallPrompt.userChoice;
-        if (choice && choice.outcome === "accepted") {
-          deferredInstallPrompt = null;
-          updateInstallButtonsVisibility();
-        }
-      } catch (_) {}
+    if (isStandaloneApp()) {
+      updateInstallButtonsVisibility();
       return;
     }
-    showInstallGuideModal();
+
+    if (await triggerNativeInstallPrompt()) {
+      return;
+    }
+
+    const os = detectDeviceOS();
+
+    // Android opened inside Zalo / Facebook / Messenger -> jump straight to Chrome with ?autoinstall=1
+    if (os === "android" && isInAppBrowser() && window.location.protocol === "https:") {
+      const sep = window.location.search ? "&" : "?";
+      const targetPath = `${window.location.pathname}${window.location.search}${sep}autoinstall=1`;
+      window.location.href = `intent://${window.location.host}${targetPath}#Intent;scheme=https;package=com.android.chrome;end`;
+      return;
+    }
+
+    // Apple iOS prohibits silent/programmatic installation in all browsers
+    if (os === "ios") {
+      showInstallToast("Trên iPhone/iPad: bấm ⬆️ (Chia sẻ) bên dưới -> Thêm vào MH chính", 6000);
+      return;
+    }
+
+    // Android / Desktop Chrome/Edge: wait briefly for beforeinstallprompt after SW activation
+    pendingAutoInstall = true;
+    showInstallToast("Đang kích hoạt cài đặt tự động...", 2600);
+    setTimeout(() => {
+      if (!pendingAutoInstall) return;
+      pendingAutoInstall = false;
+      showInstallToast("Hãy mở trang này bằng Chrome/Edge để cài 1 chạm (hoặc App đã được cài sẵn).", 4500);
+    }, 2500);
   }
 
   function initPwa() {
     updateInstallButtonsVisibility();
 
+    if (new URLSearchParams(window.location.search).get("autoinstall") === "1" && !isStandaloneApp()) {
+      pendingAutoInstall = true;
+    }
+
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
       updateInstallButtonsVisibility();
+      if (pendingAutoInstall) {
+        triggerNativeInstallPrompt();
+      }
     });
 
     window.addEventListener("appinstalled", () => {
       deferredInstallPrompt = null;
+      pendingAutoInstall = false;
       updateInstallButtonsVisibility();
+      showInstallToast("✓ Đã cài đặt Bus Assistant thành công!", 3500);
     });
 
     if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
