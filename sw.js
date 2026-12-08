@@ -1,4 +1,4 @@
-const CACHE_NAME = "ecourse-bus-assistant-v2";
+const CACHE_NAME = "ecourse-bus-assistant-v3";
 
 const PRECACHE_ASSETS = [
   "./",
@@ -10,6 +10,7 @@ const PRECACHE_ASSETS = [
   "./assets/ecourse-goals.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
+  "./icons/icon-maskable-192.png",
   "./icons/icon-maskable-512.png",
   "./icons/apple-touch-icon.png",
   "./data/curriculum-index.json",

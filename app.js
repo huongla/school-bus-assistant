@@ -2925,7 +2925,7 @@
       deferredInstallPrompt = null;
       pendingAutoInstall = false;
       updateInstallButtonsVisibility();
-      showInstallToast("✓ Đã cài đặt Bus Assistant thành công!", 3500);
+      showInstallToast("✓ Đã cài đặt xong! Biểu tượng Bus Assistant đã có trên màn hình điện thoại.", 4500);
     });
 
     if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
