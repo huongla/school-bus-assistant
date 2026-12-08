@@ -310,11 +310,13 @@ textarea {
 
 .top-bar {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 12px;
   margin-bottom: 22px;
+}
+
+.top-bar-head {
+  width: 100%;
 }
 
 .date-label {
@@ -324,12 +326,28 @@ textarea {
   font-weight: 500;
 }
 
+.greeting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
 .greeting-title {
   margin: 0;
   font-size: calc(1.9rem - 6px);
+  line-height: 1.2;
   font-weight: 800;
   letter-spacing: -0.025em;
   color: var(--ink);
+}
+
+.greeting-right-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
 .top-bar-actions {

@@ -137,9 +137,25 @@
       <main class="center-pane" id="main-content">
         <!-- Top Greeting Bar -->
         <header class="top-bar">
-          <div>
+          <div class="top-bar-head">
             <p class="date-label" id="today-date">Monday, December 7, 2026</p>
-            <h1 class="greeting-title" id="greeting-title">Morning Hiền,</h1>
+            <div class="greeting-row">
+              <h1 class="greeting-title" id="greeting-title">Morning Hiền,</h1>
+              <div class="greeting-right-actions">
+                <button type="button" class="icon-circle-btn" id="btn-open-search" aria-label="Search units and vocabulary">
+                  <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="8.5" cy="8.5" r="5.5"/>
+                    <path d="M13 13l4 4" stroke-linecap="round"/>
+                  </svg>
+                </button>
+
+                <button type="button" class="avatar-btn" id="btn-open-auth" aria-label="Account and sign in">
+                  <img id="header-avatar-img" class="avatar-photo" alt="" hidden />
+                  <span class="avatar-initials" id="header-avatar-initials">H</span>
+                  <span class="provider-dot" id="header-provider-dot" title="Signed in">G</span>
+                </button>
+              </div>
+            </div>
           </div>
 
           <div class="top-bar-actions">
@@ -155,19 +171,6 @@
 
             <button type="button" class="level-pill" id="btn-level-cycle" title="Switch active curriculum level">
               <span id="active-level-badge">Level 1 • Basic</span>
-            </button>
-
-            <button type="button" class="icon-circle-btn" id="btn-open-search" aria-label="Search units and vocabulary">
-              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="8.5" cy="8.5" r="5.5"/>
-                <path d="M13 13l4 4" stroke-linecap="round"/>
-              </svg>
-            </button>
-
-            <button type="button" class="avatar-btn" id="btn-open-auth" aria-label="Account and sign in">
-              <img id="header-avatar-img" class="avatar-photo" alt="" hidden />
-              <span class="avatar-initials" id="header-avatar-initials">H</span>
-              <span class="provider-dot" id="header-provider-dot" title="Signed in">G</span>
             </button>
           </div>
         </header>
