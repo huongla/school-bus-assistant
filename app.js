@@ -3,6 +3,10 @@
 
   const USERS_KEY = "ecourse_bus_users_v1";
   const ACTIVE_USER_KEY = "ecourse_bus_active_user_v1";
+  const INSTALL_PROMPT_SEEN_KEY = "ecourse_install_prompt_seen_v1";
+
+  let sharedAudioCtx = null;
+  let ttsSilenceWarned = false;
 
   const FIREBASE_CONFIG = {
     apiKey: "AIzaSyCNmSzqTlAVK8DtiqS7Tr4ZXtkzcOO_cuk",
@@ -358,11 +362,69 @@
     hintEl.textContent = `Assistant: ${fName} • Parent: ${mName}`;
   }
 
+  function unlockMobileAudio() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+        if (sharedAudioCtx.state === "suspended") {
+          sharedAudioCtx.resume().catch(() => {});
+        }
+        const osc = sharedAudioCtx.createOscillator();
+        const gain = sharedAudioCtx.createGain();
+        gain.gain.value = 0.0001;
+        osc.connect(gain);
+        gain.connect(sharedAudioCtx.destination);
+        osc.start(0);
+        osc.stop(sharedAudioCtx.currentTime + 0.02);
+      }
+    } catch (_) {}
+
+    try {
+      if ("speechSynthesis" in window && window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
+    } catch (_) {}
+  }
+
+  function playTestChime() {
+    unlockMobileAudio();
+    try {
+      if (sharedAudioCtx) {
+        const now = sharedAudioCtx.currentTime;
+        [523.25, 659.25].forEach((freq, idx) => {
+          const osc = sharedAudioCtx.createOscillator();
+          const gain = sharedAudioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.08, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.16);
+          osc.connect(gain);
+          gain.connect(sharedAudioCtx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.17);
+        });
+      }
+    } catch (_) {}
+  }
+
+  function showAudioHelperBanner(customText) {
+    const banner = document.getElementById("inapp-audio-banner");
+    const textEl = document.getElementById("inapp-banner-text");
+    if (!banner) return;
+    if (customText && textEl) {
+      textEl.innerHTML = customText;
+    }
+    banner.hidden = false;
+  }
+
   function stopDialogueAudio() {
     dialogueStopFlag = true;
     isPlayingDialogue = false;
     if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
+      try {
+        window.speechSynthesis.cancel();
+      } catch (_) {}
     }
     document.querySelectorAll(".dialogue-line-card").forEach((el) => el.classList.remove("speaking-now"));
     const playBtn = document.getElementById("btn-play-dialogue");
@@ -372,25 +434,93 @@
   }
 
   function speakSingleUtterance(text, profile = "female-35") {
+    unlockMobileAudio();
     return new Promise((resolve) => {
       if (!("speechSynthesis" in window)) {
+        showAudioHelperBanner(
+          "Trình duyệt hiện tại không hỗ trợ đọc tiếng Anh. Hãy nhấn <strong>Open in Browser</strong> hoặc mở bằng <strong>Chrome / Safari</strong>."
+        );
         resolve();
         return;
       }
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      const { voice, pitch } = pickVoiceForProfile(profile);
-      u.lang = voice?.lang || "en-US";
-      u.rate = audioSpeed;
-      u.pitch = pitch;
-      if (voice) u.voice = voice;
-      u.onend = () => resolve();
-      u.onerror = () => resolve();
-      window.speechSynthesis.speak(u);
+
+      const synth = window.speechSynthesis;
+      const hadActiveSpeech = synth.speaking || synth.pending;
+      if (hadActiveSpeech) {
+        try {
+          synth.cancel();
+        } catch (_) {}
+      }
+
+      const startDelay = hadActiveSpeech ? 80 : 0;
+      window.setTimeout(() => {
+        if (dialogueStopFlag && isPlayingDialogue) {
+          resolve();
+          return;
+        }
+        try {
+          if (synth.paused) synth.resume();
+        } catch (_) {}
+
+        const u = new SpeechSynthesisUtterance(text);
+        const { voice, pitch } = pickVoiceForProfile(profile);
+        u.lang = voice?.lang || "en-US";
+        u.rate = audioSpeed;
+        u.pitch = pitch;
+        u.volume = 1.0;
+        if (voice) u.voice = voice;
+
+        let settled = false;
+        let started = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(startWatchdog);
+          clearTimeout(maxWatchdog);
+          resolve();
+        };
+
+        const startWatchdog = window.setTimeout(() => {
+          if (!started && !settled) {
+            if (!ttsSilenceWarned) {
+              ttsSilenceWarned = true;
+              showAudioHelperBanner(
+                "Không nghe thấy giọng đọc (thường gặp khi mở từ Zalo hoặc điện thoại đang tắt tiếng). Hãy mở bằng <strong>Chrome / Safari</strong> và kiểm tra âm lượng."
+              );
+            }
+            finish();
+          }
+        }, 1600);
+
+        const maxMs = Math.max(4500, Math.round((text.length * 110) / Math.max(0.5, audioSpeed)) + 2500);
+        const maxWatchdog = window.setTimeout(finish, maxMs);
+
+        u.onstart = () => {
+          started = true;
+          clearTimeout(startWatchdog);
+        };
+        u.onend = finish;
+        u.onerror = () => {
+          if (!ttsSilenceWarned) {
+            ttsSilenceWarned = true;
+            showAudioHelperBanner(
+              "Trình duyệt trong app đang chặn phát giọng nói. Hãy nhấn <strong>Open in Browser</strong> hoặc mở bằng <strong>Chrome / Safari</strong>."
+            );
+          }
+          finish();
+        };
+
+        try {
+          synth.speak(u);
+        } catch (_) {
+          finish();
+        }
+      }, startDelay);
     });
   }
 
   async function playFullDialogue() {
+    unlockMobileAudio();
     if (isPlayingDialogue) {
       stopDialogueAudio();
       return;
@@ -3150,6 +3280,39 @@
     document.getElementById("btn-play-dialogue").addEventListener("click", playFullDialogue);
     document.getElementById("btn-stop-dialogue").addEventListener("click", stopDialogueAudio);
 
+    const runTestAudio = () => {
+      playTestChime();
+      speakSingleUtterance("Hello, testing School Bus Assistant audio.", assistantVoiceProfile);
+    };
+    const testStudioBtn = document.getElementById("btn-test-studio-sound");
+    if (testStudioBtn) testStudioBtn.addEventListener("click", runTestAudio);
+    const testBannerBtn = document.getElementById("btn-test-audio-banner");
+    if (testBannerBtn) testBannerBtn.addEventListener("click", runTestAudio);
+    const copyLinkBtn = document.getElementById("btn-copy-app-link");
+    if (copyLinkBtn) {
+      copyLinkBtn.addEventListener("click", async () => {
+        const ok = await copyTextToClipboard(window.location.href);
+        flashButtonLabel(copyLinkBtn, ok ? "Copied ✓" : "Copy failed", "Copy Link");
+      });
+    }
+    const openExtBtn = document.getElementById("btn-open-external-browser");
+    if (openExtBtn) {
+      openExtBtn.addEventListener("click", () => {
+        const os = detectDeviceOS();
+        if (os === "android" && window.location.protocol === "https:") {
+          window.location.href = `intent://${window.location.host}${window.location.pathname}${window.location.search}#Intent;scheme=https;package=com.android.chrome;end`;
+        } else {
+          showInstallToast("Nhấn biểu tượng ⋯ ở góc trên và chọn Mở bằng trình duyệt (Safari/Chrome).", 5000);
+        }
+      });
+    }
+    const dismissBannerBtn = document.getElementById("btn-dismiss-audio-banner");
+    if (dismissBannerBtn) {
+      dismissBannerBtn.addEventListener("click", () => {
+        document.getElementById("inapp-audio-banner").hidden = true;
+      });
+    }
+
     document.getElementById("audio-speed-range").addEventListener("input", (e) => {
       audioSpeed = Number(e.target.value);
       document.getElementById("speed-readout").textContent = `${audioSpeed.toFixed(2).replace(/\.00$/, ".0")}x`;
@@ -3565,6 +3728,42 @@
         if (e.target === bd) bd.hidden = true;
       });
     });
+
+    // First-Visit Mobile Install App Modal Handlers
+    const installModal = document.getElementById("install-prompt-modal");
+    const btnNo = document.getElementById("btn-install-no");
+    const btnYes = document.getElementById("btn-install-yes");
+    if (installModal && btnNo && btnYes) {
+      btnNo.addEventListener("click", () => {
+        try {
+          localStorage.setItem(INSTALL_PROMPT_SEEN_KEY, "1");
+        } catch (_) {}
+        installModal.hidden = true;
+      });
+      btnYes.addEventListener("click", () => {
+        try {
+          localStorage.setItem(INSTALL_PROMPT_SEEN_KEY, "1");
+        } catch (_) {}
+        installModal.hidden = true;
+        handleInstallAppClick();
+      });
+    }
+  }
+
+  function isMobileViewportOrOS() {
+    return detectDeviceOS() !== "desktop" || window.innerWidth <= 820;
+  }
+
+  function maybeShowMobileInstallPrompt() {
+    if (!isMobileViewportOrOS() || isStandaloneApp()) return;
+    let seen = false;
+    try {
+      seen = localStorage.getItem(INSTALL_PROMPT_SEEN_KEY) === "1";
+    } catch (_) {}
+    if (!seen) {
+      const modal = document.getElementById("install-prompt-modal");
+      if (modal) modal.hidden = false;
+    }
   }
 
   // ---------- Bootstrap ----------
@@ -3599,6 +3798,10 @@
         renderDashboard();
       }
       renderAuthCard();
+      if (isInAppBrowser()) {
+        showAudioHelperBanner();
+      }
+      maybeShowMobileInstallPrompt();
     } catch (err) {
       document.getElementById("main-content").innerHTML = `
         <div style="padding:24px;background:#fef2f2;border-radius:16px;color:#991b1b">
